@@ -82,8 +82,8 @@ function leerNumero(texto) {
     const num = m[1].replace(',', '.');
     return { x: parseFloat(num), dec: num.includes('.') ? num.split('.')[1].length : 0 };
 }
-function unidad(texto) { return String(texto || '').toLowerCase().replace(/[\s·*.×()]/g, '').replace(/[−⁻]/g, '-').replace('¹', '1').replace('^', '').replace('metros', 'm').replace('metro', 'm'); }
-const U_POT = ['d', 'dioptrías', 'dioptrias', 'dioptría', 'dioptria', 'dpt', 'm-1', '1/m'];
+function unidad(texto) { return String(texto || '').toLowerCase().replace(/[\s·*.×()]/g, '').replace(/[−⁻]/g, '-').replace('¹', '1').replace('^', '').replace(/metros|metro|metres|metre|meters|meter/, 'm'); }
+const U_POT = ['d', 'dioptrías', 'dioptrias', 'dioptría', 'dioptria', 'dioptres', 'dioptre', 'diopters', 'diopter', 'diòptries', 'diòptria', 'dioptries', 'dioptriak', 'dpt', 'm-1', '1/m'];
 const n1 = v => i18n.num(v, 1), n2 = v => i18n.num(v, 2), n3 = v => i18n.num(v, 3);
 const cm = mm => n1(mm / 10);                       // milímetros escritos en centímetros con una décima
 const sinHtml = s => String(s).replace(/<[^>]+>/g, '');

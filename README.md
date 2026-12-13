@@ -5,8 +5,9 @@ Práctica de laboratorio simulada para **Física y Química de 4.º de ESO y Fí
 iluminada, mide las distancias en la regla del banco y obtiene la **distancia focal** y la **potencia** de la lente con
 la recta de los inversos de las distancias.
 
-Forma parte de la gama **Prácticas de laboratorio** de [simulaciencia.es](https://simulaciencia.es). De momento solo
-está en español.
+Forma parte de la gama **Prácticas de laboratorio** de [simulaciencia.es](https://simulaciencia.es). Está en español,
+inglés (`?lang=en`), catalán (`?lang=ca`), euskera (`?lang=eu`) y gallego (`?lang=gl`): los textos están en
+`js/i18n-{en,ca,eu,gl}.js`, con el texto español como clave (ver `js/i18n.js`).
 
 ## Lo que deja ver
 
