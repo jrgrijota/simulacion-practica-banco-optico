@@ -36,7 +36,7 @@
     el('circle', { cx: 0, cy: 0, r: R + .6, fill: 'none', stroke: '#3a4650', 'stroke-width': 1.8 }, L);
     el('path', { d: 'M' + (-R * .78) + ' ' + (-R * .5) + ' A' + (R - 9) + ' ' + (R - 9) + ' 0 0 1 ' + (-R * .2) + ' ' + (-R + 12), fill: 'none', stroke: '#fff', 'stroke-width': 3.5, opacity: .8, 'stroke-linecap': 'round' }, L);
     el('path', { d: 'M' + (R * .62) + ' ' + (R * .68) + ' A' + (R - 9) + ' ' + (R - 9) + ' 0 0 1 ' + (R * .36) + ' ' + (R * .85), fill: 'none', stroke: '#fff', 'stroke-width': 2, opacity: .5, 'stroke-linecap': 'round' }, L);
-    txt(L, 0, -R - 18, o.titulo || 'VISTA AMPLIADA ×5', { 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700, 'letter-spacing': 1.5 });
+    txt(L, 0, -R - 18, o.titulo || i18n.t('VISTA AMPLIADA ×5'), { 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700, 'letter-spacing': 1.5 });
     return L;
   };
 
@@ -335,7 +335,7 @@
     var qp = P(b.x0 + 62 + 21, yc + 13, 50.3);
     txt(gg, qp[0], qp[1], '12 V ~ 50 W', { 'font-size': 7, 'font-weight': 800, 'text-anchor': 'middle', fill: '#262b2f' });
     qp = P(b.x0 + 62 + 21, yc + 2, 50.3);
-    txt(gg, qp[0], qp[1], 'HALÓGENA', { 'font-size': 6, 'font-weight': 700, 'text-anchor': 'middle', fill: '#4b5359', 'letter-spacing': .6 });
+    txt(gg, qp[0], qp[1], i18n.t('HALÓGENA'), { 'font-size': 6, 'font-weight': 700, 'text-anchor': 'middle', fill: '#4b5359', 'letter-spacing': .6 });
     // interruptor basculante con piloto
     var sw = { x0: b.x0 + 14, x1: b.x0 + 34, y0: yc - 48, y1: yc - 30, z0: 48, z1: 53 };
     caja(gg, sw, { frente: '#15181b', tapa: '#2b3035', lado: '#0e1012', bisel: false });
@@ -490,7 +490,7 @@
   // ───────── Lupa sobre el cursor de un jinete ─────────
   O.lupaIndice = function (p, o) {
     var z = o.z || 6, pxm = S * c * z, mm0 = o.mm;
-    return K.lupa(p, { x: o.x, y: o.y, r: o.r, titulo: o.titulo || 'VISTA AMPLIADA ×' + z, fondo: '#cfd6db', contenido: function (cg, R) {
+    return K.lupa(p, { x: o.x, y: o.y, r: o.r, titulo: o.titulo || i18n.t('VISTA AMPLIADA ×{z}', { z: z }), fondo: '#cfd6db', contenido: function (cg, R) {
       var top = -R * .62, bot = R * .5;
       el('rect', { x: -R, y: top - 30, width: 2 * R, height: 30, fill: 'url(#aFrente)' }, cg);
       el('rect', { x: -R, y: top, width: 2 * R, height: bot - top, fill: 'url(#cinta)' }, cg);
