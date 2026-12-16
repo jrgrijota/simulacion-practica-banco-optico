@@ -482,3 +482,29 @@ body.movil .t3.op .caja { width: 100%; min-width: 46px; height: 34px; }
 .bloque .pista-banco { margin: 0; padding: 2px 14px 6px; color: var(--suave); }
 .bot.accion { margin: 6px 14px 4px; }
 ol.proc em, .nota-tabla i, .mini-cab i { font-style: italic; font-family: Georgia, "Times New Roman", serif; }
+
+/* ── Arreglos tras la prueba con alumnos ─────────────────── */
+/* Cuadro que pregunta antes de borrar el cuaderno */
+.velo-conf { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15,25,35,.55); }
+.conf { width: min(440px, 100%); padding: 20px 22px 18px; border-radius: 14px; background: #fffdf8; color: #14202b; box-shadow: 0 18px 50px rgba(10,20,30,.45); font-size: 17px; line-height: 1.35; }
+.conf p { margin: 0 0 8px; }
+.conf #conf-t { font-size: 20px; }
+.conf-bot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+.conf-bot .bot { --toque: #005a80; --blanco: #fff; min-height: 42px; padding: 6px 16px; font-size: 16px; }
+body[data-tema="oscuro"] .conf { background: #1d2731; color: #eef3f6; }
+body[data-tema="oscuro"] .conf-bot .bot { --toque: #8fd3f0; --blanco: #1d2731; }
+/* Mover la pieza elegida de milímetro en milímetro (tabletas y pizarras no tienen flechas) */
+.empuja-banco { position: absolute; left: 0; top: 0; width: 946px; height: 0; pointer-events: none; }
+.empuja-banco .bot { position: absolute; top: 0; pointer-events: auto; min-height: 28px; padding: 1px 9px; white-space: nowrap; box-shadow: 0 1px 3px rgba(15,30,45,.25); }
+.empuja-banco .bot:first-child { right: 598px; }
+.empuja-banco .bot:last-child { left: 599px; }
+body.movil .empuja-banco { display: none; }
+/* Subir y bajar la regla de la gráfica a pasos */
+.graf-pasos { display: inline-flex; gap: 6px; }
+.graf-pasos[hidden] { display: none; }
+.graf-pasos .bot { min-width: 44px; min-height: 40px; font-size: 17px; }
+body.movil .sobre .cabs { flex-wrap: wrap; gap: 6px 10px; }
+body.movil .sobre .cabs h3 { flex: 1 1 auto; }
+body.movil .sobre .cabs .seg { order: 3; flex: 1 1 100%; }
+body.movil .sobre .cabs .seg button { flex: 1; }
+body.movil .sobre .pie2 #graf-texto { flex: 1 1 100%; }

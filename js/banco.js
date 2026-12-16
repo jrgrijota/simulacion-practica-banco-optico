@@ -267,6 +267,8 @@ function renderFrente(o, esc, b, brillo) {
         else { k = -9; sd = 14; }
         fb.setAttribute('stdDeviation', sd.toFixed(2));
         forma(K.g(v, { filter: 'url(#oFr)' }), k * 2.9 / pxm, '#fff1c8');
+        // con la cartulina, la mitad de arriba del vidrio no deja ver nada
+        if (E.tapa) { el('rect', { x: cx - rv, y: cy - rv, width: 2 * rv, height: rv, fill: '#0b0d0f' }, v); el('line', { x1: cx - rv, y1: cy, x2: cx + rv, y2: cy, stroke: '#3a4047', 'stroke-width': 1.5 }, v); }
         el('circle', { cx, cy, r: rv, fill: 'url(#vidrioCara)', opacity: .5 }, cc);
         el('circle', { cx: cx - rv * .35, cy: cy - rv * .4, r: rv * .28, fill: '#fff', opacity: .12, filter: 'url(#oBlur3)' }, cc);
     } else {
@@ -281,7 +283,8 @@ function renderFrente(o, esc, b, brillo) {
         }
         el('clipPath', { id: 'oFrP' }, cc).appendChild(el('rect', { x: cx - sq, y: cy - sq, width: 2 * sq, height: 2 * sq }));
         const im = K.g(cc, { 'clip-path': 'url(#oFrP)', style: 'mix-blend-mode:' + (osc ? 'screen' : 'multiply') });
-        fb.setAttribute('stdDeviation', Math.max(.01, b * pxm / 2.6).toFixed(2));
+        // dentro de la zona nítida se ve igual de bien; al salir de ella el emborronado se nota desde el primer milímetro
+        fb.setAttribute('stdDeviation', (b < UMBRAL ? .01 : .6 + b * pxm / 2.6).toFixed(2));
         forma(K.g(im, { filter: 'url(#oFr)', opacity: (osc ? brillo : .92 * brillo).toFixed(2) }), esc, osc ? '#fff4d2' : '#f0b443');
         if (osc && b < 12) forma(K.g(im, { filter: 'url(#oBlur8)', opacity: (.5 * brillo).toFixed(2) }), esc, '#fff4d2');
     }

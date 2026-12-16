@@ -34,7 +34,8 @@ const D_RETO = 180, D_BESSEL = 500;       // mm
 let CU = { tocado: {} };
 function cuadernoNuevo() {
     CU = { txt: {}, uni: {}, val: {}, ok: {}, tec: null, resp: { ori: null, sin: null, media: null, virt: null }, respOk: {},
-        recta: { b: 6 }, rectaOk: false, tecGraf: null, modo: 'd', terminado: false, guionAbierto: false, tocado: {} };
+        recta: { b: 6 }, rectaOk: false, tecGraf: null, modo: 'd', terminado: false, guionAbierto: false, tocado: {},
+        fallos: {}, respHist: { ori: [], sin: [], media: [], virt: [] }, probado: {} };   // para el profesor: qué hubo que corregir
     cerrarGrafica();
 }
 const esBach = () => E.curso === 'bach';
@@ -77,12 +78,18 @@ function renderGuion() {
 
 // ── Leer lo que escribe el alumno ──────────────────────────
 function leerNumero(texto) {
-    const m = /^(-?\d+(?:[.,]\d+)?)$/.exec(String(texto || '').trim().replace('−', '-').replace(/\s+/g, ''));
+    // se admite lo que de verdad se escribe: 33'5, +33,5 y el menos que el teclado del móvil convierte en raya
+    const m = /^(-?\d+(?:[.,]\d+)?)$/.exec(String(texto || '').trim().replace(/[−–—‐‑]/g, '-').replace(/\s+/g, '').replace(/^\+/, '').replace(/['’´`]/, ','));
     if (!m) return null;
     const num = m[1].replace(',', '.');
     return { x: parseFloat(num), dec: num.includes('.') ? num.split('.')[1].length : 0 };
 }
-function unidad(texto) { return String(texto || '').toLowerCase().replace(/[\s·*.×()]/g, '').replace(/[−⁻]/g, '-').replace('¹', '1').replace('^', '').replace(/metros|metro|metres|metre|meters|meter/, 'm'); }
+const U_LARGAS = { centímetros: 'cm', centimetros: 'cm', centímetro: 'cm', centimetro: 'cm', cms: 'cm', centimetres: 'cm', centimetre: 'cm', centimeters: 'cm', centimeter: 'cm', centímetres: 'cm', centímetre: 'cm', zentimetro: 'cm', zentimetroak: 'cm',
+    milímetros: 'mm', milimetros: 'mm', milímetro: 'mm', milimetro: 'mm', mms: 'mm', millimetres: 'mm', millimetre: 'mm', millimeters: 'mm', millimeter: 'mm', 'mil·límetres': 'mm', milimetroak: 'mm', mts: 'm', metroak: 'm' };
+function unidad(texto) {
+    const u = String(texto || '').toLowerCase().replace(/[\s*.×()]/g, '').replace(/[−⁻]/g, '-').replace('¹', '1').replace('^', '');
+    return U_LARGAS[u] || U_LARGAS[u.replace(/·/g, '')] || u.replace(/·/g, '').replace(/^(1\/)?(metros|metro|metres|metre|meters|meter)/, '$1m');
+}
 const U_POT = ['d', 'dioptrías', 'dioptrias', 'dioptría', 'dioptria', 'dioptres', 'dioptre', 'diopters', 'diopter', 'diòptries', 'diòptria', 'dioptries', 'dioptriak', 'dpt', 'm-1', '1/m'];
 const n1 = v => i18n.num(v, 1), n2 = v => i18n.num(v, 2), n3 = v => i18n.num(v, 3);
 const cm = mm => n1(mm / 10);                       // milímetros escritos en centímetros con una décima
@@ -104,12 +111,25 @@ function revisarLectura(e, real, que) {
 }
 
 let pintando = false;
+// «33,5 cm» en la casilla del número: la unidad pasa a su casilla (o se quita, si es la de la cabecera de la tabla)
+function repartir(id) {
+    let texto = (CU.txt[id] || '').trim();
+    if (/^[-+−–—]?\s*\d+['’´`]\d+/.test(texto)) texto = CU.txt[id] = texto.replace(/['’´`]/, ',');   // 33'5 se apunta como 33,5
+    const pegada = /^(.*\d)\s*([a-zA-Zµíá]{1,12})\.?$/.exec(texto);
+    if (pegada) {
+        if (['R', 'f', 'P', 'fb'].includes(id)) { if (!(CU.uni[id] || '').trim() || unidad(CU.uni[id]) === unidad(pegada[2])) { CU.uni[id] = pegada[2]; texto = CU.txt[id] = pegada[1]; } }
+        else if (unidad(pegada[2]) === 'cm') texto = CU.txt[id] = pegada[1];
+    }
+    return texto;
+}
 function comprobar(id) {
-    const texto = (CU.txt[id] || '').trim();
+    let texto = (CU.txt[id] || '').trim();
     if (pintando || !texto || CU.ok[id]) return;
     const T = (s, v) => i18n.t(s, v), bach = esBach();
     const bien = msg => { CU.ok[id] = true; CU.tec = { tipo: 'bien', msg }; };
-    const revisa = msg => { CU.ok[id] = false; CU.tec = { tipo: 'revisa', msg }; };
+    const revisa = msg => { CU.ok[id] = false; CU.tec = { tipo: 'revisa', msg }; CU.fallos[id] = (CU.fallos[id] || 0) + 1; };
+    texto = repartir(id);
+    CU.probado[id] = (CU.txt[id] || '') + '|' + (CU.uni[id] || '');
     const hecho = () => { renderGuion(); renderCuaderno(true); if (CU.tec) anunciar((CU.tec.tipo === 'bien' ? '' : T('Revisa:') + ' ') + sinHtml(CU.tec.msg)); };
     const e = leerNumero(texto), conUnidad = ['R', 'f', 'P', 'fb'].includes(id), u = unidad(CU.uni[id]);
     if (!e) { revisa(T(conUnidad ? 'En la primera casilla escribe solo el número, por ejemplo {ej}. La unidad va en la casilla de al lado.' : 'Escribe solo el número, por ejemplo {ej}. La unidad ya está en la cabecera de la tabla.', { ej: n1(34.6) })); return hecho(); }
@@ -232,7 +252,7 @@ function tramoLente() {
 // Reto de la ESO: el banco dice si la predicción era buena
 function comprobarReto() {
     const T = (s, v) => i18n.t(s, v), z = zonaNitida();
-    const di = t => { CU.tec = t; renderGuion(); renderCuaderno(true); anunciar(sinHtml(t.msg)); };
+    const di = t => { CU.tec = t; if (t.tipo === 'revisa') CU.fallos.reto = (CU.fallos.reto || 0) + 1; renderGuion(); renderCuaderno(true); anunciar(sinHtml(t.msg)); };
     if (Math.abs(E.xl - XO - D_RETO) > .6) return di({ tipo: 'revisa', msg: T('Pon la lente a 18,0 cm de la R: en la marca {a} cm.', { a: cm(XO + D_RETO) }) });
     if (Math.abs(E.xs - CU.val.pp) > .6) return di({ tipo: 'revisa', msg: T('Pon la pantalla en la marca que has calculado: {b} cm.', { b: cm(CU.val.pp) }) });
     if (E.tapa) return di({ tipo: 'revisa', msg: T('Quita antes la cartulina.') });
@@ -272,6 +292,7 @@ function opciones(cual) {
 function elegirRespuesta(cual, k) {
     if (CU.respOk[cual]) return;
     CU.resp[cual] = k;
+    CU.respHist[cual].push(k);
     const o = opciones(cual)[k];
     if (o.ok) CU.respOk[cual] = true;
     CU.tec = null;
@@ -364,7 +385,8 @@ function dibujarGrafica() {
     document.querySelectorAll('#graf-modo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.modo === CU.modo));
     const eje = ejesGraf(CU.modo), A = dibujarEjes(s, GR, eje, true);
     grafG = { A, eje };
-    const fijar = document.getElementById('graf-fijar'), pie = document.getElementById('graf-texto');
+    const fijar = document.getElementById('graf-fijar'), pie = document.getElementById('graf-texto'), pasos = document.getElementById('graf-pasos');
+    pasos.hidden = true;
     let texto = '';
     if (!inv) {
         // las distancias tal cual: los puntos no están en una recta
@@ -397,8 +419,8 @@ function dibujarGrafica() {
             fijar.hidden = true;
         } else {
             texto = CU.tecGraf ? `<span class="pega">${CU.tecGraf}</span>` : bach ? T('Ahora los puntos sí se alinean: 1/<i>s′</i> − 1/<i>s</i> = 1/<i>f′</i>. Ajusta la recta que mejor pasa por ellos.')
-                : T('Ahora los puntos sí se alinean, y bajan lo mismo que avanzan: lo que gana 1/<i>d</i><sub>o</sub> lo pierde 1/<i>d</i><sub>i</sub>. Sube o baja la regla desde el círculo hasta que pase lo más cerca posible de todos. Corte con el eje: <b>{b} m⁻¹</b>.', { b: n2(CU.recta.b) });
-            fijar.hidden = false; fijar.textContent = T(bach ? 'Ajustar por mínimos cuadrados' : 'Fijar la recta'); fijar.className = 'bot bot-lleno';
+                : T('Ahora los puntos sí se alinean, y bajan lo mismo que avanzan: lo que gana 1/<i>d</i><sub>o</sub> lo pierde 1/<i>d</i><sub>i</sub>. Sube o baja la regla desde el círculo, o con ▲ y ▼, hasta que pase lo más cerca posible de todos. Corte con el eje: <b>{b} m⁻¹</b>.', { b: n2(CU.recta.b) });
+            pasos.hidden = bach; fijar.hidden = false; fijar.textContent = T(bach ? 'Ajustar por mínimos cuadrados' : 'Fijar la recta'); fijar.className = 'bot bot-lleno';
         }
     }
     pie.innerHTML = texto;
@@ -409,7 +431,7 @@ function fijarRecta() {
     if (bach) { const m = minimosCuadrados(ps); CU.val.b = Math.round(m.b * 100) / 100; CU.val.a = m.a; CU.rectaOk = true; }
     else {
         const b0 = corteMedio(ps), b = CU.recta.b;
-        if (Math.abs(b - b0) / b0 > .012) { CU.tecGraf = i18n.t(b > b0 ? 'La regla deja casi todos los puntos por debajo: bájala un poco.' : 'La regla deja casi todos los puntos por encima: súbela un poco.'); dibujarGrafica(); anunciar(CU.tecGraf); return; }
+        if (Math.abs(b - b0) / b0 > .012) { CU.fallos.recta = (CU.fallos.recta || 0) + 1; CU.tecGraf = i18n.t(b > b0 ? 'La regla deja casi todos los puntos por debajo: bájala un poco.' : 'La regla deja casi todos los puntos por encima: súbela un poco.'); dibujarGrafica(); anunciar(CU.tecGraf); return; }
         CU.val.b = Math.round(b * 100) / 100; CU.rectaOk = true;
     }
     CU.tecGraf = null; CU.tec = { tipo: 'bien', msg: i18n.t('Recta trazada: corta el eje vertical en {b} m⁻¹. Cierra la gráfica y calcula <i>f′</i>.', { b: n2(CU.val.b) }) };
@@ -432,6 +454,11 @@ function prepararGrafica() {
     document.getElementById('sobre-cerrar').addEventListener('click', cerrarGrafica);
     document.getElementById('velo').addEventListener('click', cerrarGrafica);
     document.getElementById('graf-fijar').addEventListener('click', fijarRecta);
+    // subir y bajar la regla a pasos: con el dedo no hay pulso para dejarla en su sitio
+    document.querySelectorAll('#graf-pasos button').forEach(b => b.addEventListener('click', () => {
+        if (CU.rectaOk) return;
+        CU.recta.b = clamp(Math.round((CU.recta.b + (+b.dataset.paso) * .05) * 100) / 100, 2, 14); CU.tecGraf = null; dibujarGrafica();
+    }));
     document.querySelectorAll('#graf-modo button').forEach(b => b.addEventListener('click', () => { CU.modo = b.dataset.modo; dibujarGrafica(); }));
 }
 
@@ -522,7 +549,9 @@ function pintarCuaderno(mantenerFoco) {
     };
     if (paso === 4 || (paso === 5 && !CU.ok.xl_r2)) {
         html += pregunta('ori', T('Compara la R de la pantalla con la de la diapositiva, mirando las dos hacia la lámpara. ¿Cómo está?'), true);
-        if (CU.respOk.ori) html += pregunta('sin', T('Si se quitara la pantalla, ¿seguiría habiendo imagen?'), !!t.cruce, T('Antes, míralo en el banco: pulsa «Niebla» (la sala se queda a oscuras) y aleja la pantalla al menos 4 cm más allá de la imagen.'));
+        if (CU.respOk.ori) html += pregunta('sin', T('Si se quitara la pantalla, ¿seguiría habiendo imagen?'), !!t.cruce, (() => { const oo = optica(); return !oo.real || oo.xi + 45 > XS_MAX
+            ? T('Antes, míralo en el banco: vuelve a dejar la lente a 20,0 cm de la R (marca {x} cm), pulsa «Niebla» y aleja la pantalla al menos 4 cm más allá de la imagen.', { x: cm(XO + 200) })
+            : T('Antes, míralo en el banco: pulsa «Niebla» (la sala se queda a oscuras) y aleja la pantalla al menos 4 cm más allá de la imagen.'); })());
     }
     if (paso === 6 || (paso === 7 && CU.resp.virt === null && !t.cerca)) html += pregunta('media', T('Con la mitad de arriba de la lente tapada, ¿qué le pasa a la imagen?'), !!t.tapa, T('Antes, hazlo en el banco: pulsa «Cartulina» y mira la pantalla.'));
     if (paso === 7 || (paso === 8 && !CU.rectaOk)) html += pregunta('virt', T('Con la lente a 7 cm de la R, ¿dónde está la imagen?'), !!t.miro, T(t.cerca ? 'Recorre el banco con la pantalla y después pulsa «Mirar por la lente».' : 'Antes, hazlo en el banco: quita la cartulina y acerca la lente hasta dejarla a unos 7 cm de la R.'));
@@ -563,12 +592,21 @@ function pintarCuaderno(mantenerFoco) {
         inp.addEventListener('input', () => { if (uni) CU.uni[id] = inp.value; else CU.txt[id] = inp.value; });
         const probar = () => {
             if (pintando) return;
+            repartir(id);
             if (!(CU.txt[id] || '').trim()) { if (uni) document.getElementById('dato-' + id).focus(); return; }
             if (conUni && !uni && !(CU.uni[id] || '').trim()) { const u = document.getElementById('uni-' + id); if (document.activeElement === inp) u.focus(); return; }
             comprobar(id);
         };
         inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); probar(); } });
-        if (uni || !conUni) inp.addEventListener('change', probar);
+        // al salir de la casilla se comprueba lo escrito, aunque no se haya pulsado Intro (una vez por cada cosa distinta)
+        inp.addEventListener('blur', ev => {
+            const otro = ev.relatedTarget && ev.relatedTarget.id;
+            if (pintando || !document.hasFocus() || otro === 'dato-' + id || otro === 'uni-' + id) return;
+            repartir(id);
+            if (!(CU.txt[id] || '').trim() || (conUni && !(CU.uni[id] || '').trim())) return;
+            if (CU.probado[id] === (CU.txt[id] || '') + '|' + (CU.uni[id] || '')) return;
+            comprobar(id);
+        });
     });
     cuerpo.querySelectorAll('[data-resp]').forEach(b => b.addEventListener('click', () => { const q = b.dataset.resp.split(':'); elegirRespuesta(q[0], +q[1]); }));
     const ms = document.getElementById('mini-svg');
@@ -599,6 +637,14 @@ function exportarCSV() {
     if (CU.ok.P) filas.push(['P', String(CU.txt.P), String(CU.uni.P)]);
     if (CU.ok.fb) filas.push(["f' (Bessel)", String(CU.txt.fb), String(CU.uni.fb)]);
     if (CU.ok.pp) filas.push([T('Reto: lente a 18,0 cm de la R'), String(CU.txt.pd), String(CU.txt.pp)]);
+    // para corregir: cuántas veces tuvo que intervenir el técnico y qué se contestó a la primera
+    const NOM = { R: T('Marca de la R'), xl: T('Lente'), do: bach ? 's' : 'd_o', a: T('Nítida desde'), b: T('hasta'), di: bach ? "s'" : 'd_i', f: "f'", P: 'P', fb: "f' (Bessel)", pd: T('Reto') + ' 1', pp: T('Reto') + ' 2', b1: 'Bessel 1', b2: 'Bessel 2', recta: T('Recta'), reto: T('Reto') };
+    const nombre = k => { const q = /^(xl|do|a|b|di)_r(\d)$/.exec(k); return q ? NOM[q[1]] + ' ' + q[2] : NOM[k] || k; };
+    const ks = Object.keys(CU.fallos || {});
+    filas.push([]);
+    filas.push([T('Correcciones del técnico'), ks.reduce((n, k) => n + CU.fallos[k], 0), ks.map(k => nombre(k) + ': ' + CU.fallos[k]).join(' | ')]);
+    const PREG = { ori: 'Cómo está la imagen', sin: 'Sin pantalla, ¿hay imagen?', media: 'Media lente tapada', virt: 'Lente a 7 cm de la R' };
+    Object.keys(PREG).forEach(c => { const h = (CU.respHist || {})[c] || []; if (h.length) filas.push([T('Pregunta') + ': ' + T(PREG[c]), T('Intentos'), h.length, T('Primera respuesta'), opciones(c)[h[0]].txt]); });
     const texto = '﻿' + filas.map(f => f.map(c => `"${String(c).replace(/"/g, '""')}"`).join(sep)).join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([texto], { type: 'text/csv;charset=utf-8' }));
