@@ -18,6 +18,7 @@
 // ============================================================
 
 const CLAVE_TEMA = 'sim-practica-banco-optico-tema';
+const CLAVE_CUADERNO = 'sim-practica-banco-optico-cuaderno';
 
 // ── Estado ─────────────────────────────────────────────────
 const E = {
@@ -82,8 +83,68 @@ function enlaceClase() {
     return u.toString();
 }
 
+// ── El cuaderno se guarda solo ─────────────────────────────
+// Una recarga sin querer o cerrar la pestaña no pueden costar media hora de medidas:
+// el cuaderno guiado se guarda en el navegador y se recupera al volver a abrir la práctica.
+function hayTrabajo() { return guiada() && (Object.values(CU.ok || {}).some(Boolean) || Object.values(CU.respOk || {}).some(Boolean)); }
+let guardado = '';
+function guardar() {
+    if (!hayTrabajo()) return;
+    const s = JSON.stringify({ v: 1, curso: E.curso, lente: E.lente.id, lang: i18n.lang, cu: CU,
+        e: { xl: E.xl, xs: E.xs, sala: E.sala, niebla: E.niebla, tapa: E.tapa, rayos: E.rayos, mirar: E.mirar, sel: E.sel } });
+    if (s === guardado) return;
+    guardado = s;
+    try { localStorage.setItem(claveCuaderno(E.curso, E.lente.id), s); localStorage.setItem(CLAVE_CUADERNO + '-ultimo', E.curso + '|' + E.lente.id); } catch (e) { /* sin almacenamiento */ }
+}
+// un cuaderno por curso y lente: abrir el enlace de otra lente no pisa el que estaba a medias
+function claveCuaderno(curso, lente) { return CLAVE_CUADERNO + '-' + curso + '-' + lente; }
+function olvidar() { guardado = ''; try { localStorage.removeItem(claveCuaderno(E.curso, E.lente.id)); } catch (e) { /* sin almacenamiento */ } }
+// Lo guardado solo vale si es del mismo curso y la misma lente que pide el enlace (o si el enlace no pide nada)
+function leerGuardado() {
+    if (E.nivel !== 'guiada') return null;
+    const p = new URLSearchParams(location.search);
+    let curso = E.curso, lente = E.lente, d = null;
+    try {
+        if (!p.get('curso') && !p.get('lente')) {   // el enlace no pide nada: se sigue con lo último que se hizo
+            const u = (localStorage.getItem(CLAVE_CUADERNO + '-ultimo') || '').split('|'), l = LENTES_GUIADA.find(q => String(q.id) === u[1]);
+            if (['eso', 'bach'].includes(u[0]) && l) { curso = u[0]; lente = l; }
+        }
+        d = JSON.parse(localStorage.getItem(claveCuaderno(curso, lente.id)) || 'null');
+    } catch (e) { d = null; }
+    if (!d || d.v !== 1 || !d.cu || !d.e || d.curso !== curso || String(d.lente) !== String(lente.id)) return null;
+    if (![d.e.xl, d.e.xs].every(Number.isFinite)) return null;
+    d.lenteObj = lente;
+    return d;
+}
+function recuperar(d) {
+    CU = Object.assign(CU, d.cu, { guionAbierto: false });
+    if (d.lang !== i18n.lang) { CU.tec = null; CU.tecGraf = null; }   // los mensajes guardados están en otro idioma
+    ['sala', 'niebla', 'tapa', 'rayos', 'mirar'].forEach(k => { E[k] = !!d.e[k]; });
+    if (E.curso === 'eso') E.rayos = false;
+    E.xl = clamp(d.e.xl, XL_MIN, XS_MAX - SEP); E.xs = clamp(d.e.xs, E.xl + SEP, XS_MAX);
+    if (['lente', 'pantalla', 'objeto'].includes(d.e.sel)) E.sel = d.e.sel;
+    actualizarMandos(); actualizarInterfaz();
+    aviso(i18n.t('Cuaderno recuperado: sigues donde lo dejaste. Para empezar de cero, pulsa ↺.'));
+}
+// Antes de borrar un cuaderno con trabajo se pregunta (con un cuadro propio: dentro de un marco, confirm() puede estar vetado)
+function confirmarBorrado(hacer, cancelar) {
+    if (!hayTrabajo() || document.querySelector('.velo-conf')) { if (!document.querySelector('.velo-conf')) hacer(); return; }
+    const T = s => i18n.t(s), v = document.createElement('div'), antes = document.activeElement;
+    v.className = 'velo-conf';
+    v.innerHTML = `<div class="conf" role="alertdialog" aria-modal="true" aria-labelledby="conf-t" aria-describedby="conf-d"><p id="conf-t"><b>${T('¿Empezar de cero?')}</b></p><p id="conf-d">${T('Se borrará todo lo que llevas apuntado en el cuaderno.')}</p><div class="conf-bot"><button type="button" class="bot" data-c="no">${T('Seguir con mi cuaderno')}</button><button type="button" class="bot bot-lleno" data-c="si">${T('Borrar y empezar')}</button></div></div>`;
+    const cerrar = si => { v.remove(); if (si) { olvidar(); hacer(); } else { if (cancelar) cancelar(); if (antes && antes.focus) antes.focus(); } };
+    v.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) cerrar(b.dataset.c === 'si'); else if (e.target === v) cerrar(false); });
+    v.addEventListener('keydown', e => {
+        if (e.key === 'Escape') { e.stopPropagation(); cerrar(false); }
+        if (e.key === 'Tab') { const bs = v.querySelectorAll('button'); e.preventDefault(); bs[document.activeElement === bs[0] ? 1 : 0].focus(); }
+    });
+    document.body.appendChild(v);
+    v.querySelector('[data-c="no"]').focus();
+}
+
 // ── Empezar ────────────────────────────────────────────────
 function reiniciar() {
+    guardado = '';
     Object.assign(E, { xl: 265, xs: 600, sala: true, niebla: false, tapa: false, rayos: false, mirar: false, sel: 'pantalla', pasan: null, aviso: null });
     arrastre = null;
     cuadernoNuevo();
@@ -113,9 +174,11 @@ function estadoBanco() {
     if (E.aviso) return [E.aviso.txt, 'aviso'];
     if (E.rayos && !o.real) return [T('Los rayos salen de la lente separándose. Sus prolongaciones hacia atrás, a trazos, se cortan en la imagen virtual.'), 'info'];
     if (E.rayos && E.pasan != null) return [T(E.pasan === 3 ? 'Pasan los tres rayos de los libros. Son solo tres de toda la luz que cruza el vidrio.' : E.pasan === 1 ? 'De los tres rayos de los libros solo pasa uno, y la imagen se forma igual: la hace toda la luz que cruza el vidrio.' : 'De los tres rayos de los libros pasan {n}, y la imagen se forma igual: la hace toda la luz que cruza el vidrio.', { n: E.pasan }), 'info'];
-    if (E.mirar) return [T(o.real ? 'Por la lente se ve la R del revés y borrosa: el ojo está más allá de donde se forma la imagen.' : 'Por la lente se ve la R derecha y más grande. No está en ninguna pantalla: es una imagen virtual.'), 'info'];
+    if (E.mirar) return [(E.tapa ? T('La cartulina tapa la mitad de arriba del vidrio.') + ' ' : '') + T(o.real ? 'Por la lente se ve la R del revés y borrosa: el ojo está más allá de donde se forma la imagen.' : 'Por la lente se ve la R derecha y más grande. No está en ninguna pantalla: es una imagen virtual.'), 'info'];
     if (!o.real) return [T('La luz sale de la lente abriéndose: en la pantalla solo hay una mancha, esté donde esté.'), 'aviso'];
-    if (nitida()) return ['✓ ' + T('Imagen nítida'), ''];
+    if (zonaNitida().a > XS_MAX) return [T(o.so < 2 * o.f ? 'La imagen se forma más allá de donde llega la pantalla. Aleja la lente de la R.' : 'La imagen se forma más allá de donde llega la pantalla. Acerca la lente a la R.'), 'aviso'];
+    // cerca de la imagen no se dice si está nítida: dónde empieza y dónde acaba lo decide quien mide, mirando
+    if (borroso() < 3 * UMBRAL) return [T('La imagen está cerca: decide tú, mirando el recuadro, dónde empieza y dónde deja de verse nítida.'), 'info'];
     return [T(E.xs < o.xi ? 'Imagen borrosa: la luz todavía no se ha juntado' : 'Imagen borrosa: la luz ya se ha cruzado y vuelve a abrirse'), 'aviso'];
 }
 let chipAnterior = '';
@@ -138,6 +201,7 @@ function moverLente(x) {
 }
 function moverPantalla(x) {
     if (x < E.xl + SEP - 3) aviso(i18n.t('El jinete de la pantalla choca con el de la lente.'));
+    if (x > XS_MAX + 3) aviso(i18n.t('El jinete de la pantalla ha llegado a su tope: no pasa de la marca {x} cm.', { x: i18n.num(XS_MAX / 10, 1) }));
     E.xs = clamp(medioMm(x), E.xl + SEP, XS_MAX);
 }
 function mover(que, x) { if (que === 'lente') moverLente(x); else if (que === 'pantalla') moverPantalla(x); }
@@ -145,6 +209,13 @@ function empujar(d) {
     if (E.sel === 'objeto') { aviso(i18n.t('La diapositiva está fija: elige la lente o la pantalla.')); return; }
     mover(E.sel, xDe(E.sel) + d);
     if (guiada()) CU.tocado[E.sel] = true;
+    encuadrar(E.sel);
+}
+// En el móvil el banco se ve por partes: la vista se va sola a la parte en la que está la pieza
+function encuadrar(que) {
+    if (!que || !document.body.classList.contains('movil')) return;
+    const px = O.P(xDe(que), 0, 0)[0], quiere = px > E.panX + 660 ? 206 : px < E.panX + 70 ? 0 : E.panX;
+    if (quiere !== E.panX) { E.panX = quiere; ajustar(); actualizarMandos(); }
 }
 function alternar(que) {
     const T = s => i18n.t(s);
@@ -152,7 +223,7 @@ function alternar(que) {
     else if (que === 'niebla') { E.niebla = !E.niebla; if (E.niebla && E.sala) E.sala = false; anunciar(T(E.niebla ? 'Niebla en el aire y sala a oscuras: se ve por dónde va la luz.' : 'Sin niebla.')); }
     else if (que === 'tapa') { E.tapa = !E.tapa; anunciar(T(E.tapa ? 'Cartulina negra puesta: tapa la mitad de arriba de la lente.' : 'Cartulina quitada.')); }
     else if (que === 'rayos') E.rayos = !E.rayos;
-    else if (que === 'mirar') { E.mirar = !E.mirar; if (E.mirar) E.sel = 'lente'; }
+    else if (que === 'mirar') { E.mirar = !E.mirar; if (E.mirar) { E.sel = 'lente'; encuadrar('lente'); } }
     actualizarMandos();
 }
 
@@ -169,7 +240,7 @@ function describirInstrumentos() {
 // ── Bucle ──────────────────────────────────────────────────
 const visto = {};
 function cambia(clave, valor) { if (visto[clave] === valor) return false; visto[clave] = valor; return true; }
-let previo = 0, pasoAnterior = -1;
+let previo = 0, pasoAnterior = -1, nTic = 0;
 function tic(t) {
     ahora = t; previo = t;
     if (!E.bloqueado) {
@@ -177,6 +248,8 @@ function tic(t) {
             if (guiada()) vigilar();
             const paso = pasoActual();
             if (paso !== pasoAnterior) { pasoAnterior = paso; actualizarInterfaz(); }
+            if (objetoDelPaso() && cambia('encuadre', paso + objetoDelPaso())) encuadrar(objetoDelPaso());
+            if (++nTic % 30 === 0) guardar();
         } catch (err) { console.error(err); }
         if (cambia('piezas', E.xl + '|' + E.xs)) renderPiezas();
         if (cambia('cart', E.tapa)) renderCartulina();
@@ -253,6 +326,7 @@ function prepararPuntero() {
     const fin = e => {
         const a = arrastre; if (!a || (e.pointerId != null && e.pointerId !== a.id2)) return;
         arrastre = null; cont.classList.remove('cogiendo');
+        encuadrar(a.que);
         if (guiada()) actualizarInterfaz();
     };
     cont.addEventListener('pointerup', fin);
@@ -312,28 +386,33 @@ function actualizarInterfaz() {
 function prepararControles() {
     const sel = document.getElementById('select-lente');
     rellenarLentes();
-    sel.addEventListener('change', () => elegirLente(sel.value));
+    sel.addEventListener('change', () => confirmarBorrado(() => elegirLente(sel.value), () => { sel.value = String(E.lente.id); }));
     sel.disabled = E.fijo;
     document.body.classList.toggle('fijo', E.fijo);
     const cambiarNivel = n => {
         if (E.nivel === n) return;
-        setNivel(n);
-        const lista = listaLentes();
-        E.lente = guiada() ? lista[0] : lista[Math.floor(Math.random() * lista.length)];
-        rellenarLentes(); reiniciar();
+        confirmarBorrado(() => {
+            setNivel(n);
+            const lista = listaLentes();
+            E.lente = guiada() ? lista[0] : lista[Math.floor(Math.random() * lista.length)];
+            rellenarLentes(); reiniciar();
+        });
     };
     document.getElementById('nivel-guiada').addEventListener('click', () => cambiarNivel('guiada'));
     document.getElementById('nivel-libre').addEventListener('click', () => cambiarNivel('libre'));
     // el convenio de signos cambia con el curso: se empieza un cuaderno nuevo
-    const cambiarCurso = c => { if (E.curso === c) return; setCurso(c); reiniciar(); };
+    const cambiarCurso = c => { if (E.curso === c) return; confirmarBorrado(() => { setCurso(c); reiniciar(); }); };
     document.getElementById('curso-eso').addEventListener('click', () => cambiarCurso('eso'));
     document.getElementById('curso-bach').addEventListener('click', () => cambiarCurso('bach'));
-    document.getElementById('btn-reiniciar').addEventListener('click', reiniciar);
+    document.getElementById('btn-reiniciar').addEventListener('click', () => confirmarBorrado(reiniciar));
     document.querySelectorAll('button[data-parte]').forEach(b => b.addEventListener('click', () => { E.panX = b.dataset.parte === 'der' ? 206 : 0; ajustar(); actualizarMandos(); }));
 
     // los botones del banco: sobre el dibujo en el ordenador, debajo de él en el móvil
     const html = MANDOS.map(m => `<button type="button" class="bot${m[0] === 'rayos' ? ' solo-bach' : ''}" data-mando="${m[0]}" aria-pressed="false">${i18n.t(m[1])}</button>`).join('');
+    const T = s => i18n.t(s);
     document.getElementById('botones-banco').innerHTML = html;
+    // de milímetro en milímetro, a los lados del rótulo de la vista ampliada (tabletas y pizarras no tienen flechas)
+    document.getElementById('empuja-banco').innerHTML = `<button type="button" class="bot" data-empuja="-1" aria-label="${T('Mover un milímetro a la izquierda la pieza elegida')}">◀ 1 mm</button><button type="button" class="bot" data-empuja="1" aria-label="${T('Mover un milímetro a la derecha la pieza elegida')}">1 mm ▶</button>`;
     document.getElementById('botones-movil').innerHTML = html;
     document.querySelectorAll('button[data-mando]').forEach(b => b.addEventListener('click', () => alternar(b.dataset.mando)));
     document.querySelectorAll('button[data-empuja]').forEach(b => b.addEventListener('click', () => empujar(+b.dataset.empuja)));
@@ -348,7 +427,7 @@ function prepararControles() {
         if (!menu.hidden) { cerrar(); bAj.focus(); } else cerrarGrafica();
     });
     menu.querySelectorAll('.menu-temas button').forEach(b => b.addEventListener('click', () => setTema(b.dataset.tema, true)));
-    document.getElementById('btn-azar').addEventListener('click', () => { const l = listaLentes().filter(m => m !== E.lente); elegirLente(l[Math.floor(Math.random() * l.length)].id); cerrar(); });
+    document.getElementById('btn-azar').addEventListener('click', () => { cerrar(); confirmarBorrado(() => { const l = listaLentes().filter(m => m !== E.lente); elegirLente(l[Math.floor(Math.random() * l.length)].id); }); });
     document.getElementById('btn-describir').addEventListener('click', () => { describirInstrumentos(); cerrar(); });
     document.getElementById('btn-enlace').addEventListener('click', () => {
         const url = enlaceClase(), nota = document.getElementById('nota-enlace');
@@ -408,6 +487,8 @@ function ajustar(sinTransicion) {
 // ── Arranque ───────────────────────────────────────────────
 function arrancar() {
     leerParametros();
+    const previoGuardado = leerGuardado();
+    if (previoGuardado) { E.curso = previoGuardado.curso; E.lente = previoGuardado.lenteObj; }
     setNivel(E.nivel);
     setCurso(E.curso);
     setTema(E.tema, false);
@@ -416,7 +497,10 @@ function arrancar() {
     prepararCuaderno();
     ajustar();
     reiniciar();
+    if (previoGuardado) recuperar(previoGuardado);
     prepararPuntero();
+    window.addEventListener('pagehide', guardar);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) guardar(); });
     window.addEventListener('resize', () => ajustar());
     previo = performance.now();
     requestAnimationFrame(tic);

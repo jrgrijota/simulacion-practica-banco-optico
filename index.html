@@ -60,6 +60,7 @@
             <div class="escenario" id="escenario">
                 <div id="lienzo"></div>
                 <div class="botones-banco" id="botones-banco" role="group" aria-label="Luz y accesorios"></div>
+                <div class="empuja-banco" id="empuja-banco" role="group" aria-label="Mover la pieza elegida"></div>
             </div>
         </section>
         <div id="chip" class="estado" hidden></div>
@@ -130,7 +131,7 @@
                 <button type="button" class="ico" id="sobre-cerrar" aria-label="Cerrar la gráfica" title="Cerrar la gráfica">✕</button>
             </div>
             <svg id="graf" viewBox="0 0 796 446" role="img"></svg>
-            <div class="pie2"><span id="graf-texto" aria-live="polite"></span><div class="esp"></div><button type="button" class="bot bot-lleno" id="graf-fijar" hidden>Fijar la recta</button></div>
+            <div class="pie2"><span id="graf-texto" aria-live="polite"></span><div class="esp"></div><span class="graf-pasos" id="graf-pasos" role="group" aria-label="Subir o bajar la regla" hidden><button type="button" class="bot" data-paso="1" aria-label="Subir la regla">▲</button><button type="button" class="bot" data-paso="-1" aria-label="Bajar la regla">▼</button></span><button type="button" class="bot bot-lleno" id="graf-fijar" hidden>Fijar la recta</button></div>
         </div>
     </main>
 </div>
