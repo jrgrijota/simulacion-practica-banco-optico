@@ -348,7 +348,7 @@ function prepararTeclasBanco() {
         });
     });
     capa.objeto.addEventListener('focus', () => elegir('objeto'));
-    capa.objeto.addEventListener('keydown', e => { if (e.key === 'Enter') { elegir('objeto'); e.preventDefault(); } });
+    capa.objeto.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { elegir('objeto'); e.preventDefault(); } });
 }
 
 // ── Botones y cabecera ─────────────────────────────────────

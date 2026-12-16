@@ -84,12 +84,13 @@ function leerNumero(texto) {
     const num = m[1].replace(',', '.');
     return { x: parseFloat(num), dec: num.includes('.') ? num.split('.')[1].length : 0 };
 }
-const U_LARGAS = { centímetros: 'cm', centimetros: 'cm', centímetro: 'cm', centimetro: 'cm', cms: 'cm', milímetros: 'mm', milimetros: 'mm', milímetro: 'mm', milimetro: 'mm', mms: 'mm', metros: 'm', metro: 'm', mts: 'm' };
+const U_LARGAS = { centímetros: 'cm', centimetros: 'cm', centímetro: 'cm', centimetro: 'cm', cms: 'cm', centimetres: 'cm', centimetre: 'cm', centimeters: 'cm', centimeter: 'cm', centímetres: 'cm', centímetre: 'cm', zentimetro: 'cm', zentimetroak: 'cm',
+    milímetros: 'mm', milimetros: 'mm', milímetro: 'mm', milimetro: 'mm', mms: 'mm', millimetres: 'mm', millimetre: 'mm', millimeters: 'mm', millimeter: 'mm', 'mil·límetres': 'mm', milimetroak: 'mm', mts: 'm', metroak: 'm' };
 function unidad(texto) {
-    const u = String(texto || '').toLowerCase().replace(/[\s·*.×()]/g, '').replace(/[−⁻]/g, '-').replace('¹', '1').replace('^', '');
-    return U_LARGAS[u] || u.replace(/^(1\/)?metros?/, '$1m');
+    const u = String(texto || '').toLowerCase().replace(/[\s*.×()]/g, '').replace(/[−⁻]/g, '-').replace('¹', '1').replace('^', '');
+    return U_LARGAS[u] || U_LARGAS[u.replace(/·/g, '')] || u.replace(/·/g, '').replace(/^(1\/)?(metros|metro|metres|metre|meters|meter)/, '$1m');
 }
-const U_POT = ['d', 'dioptrías', 'dioptrias', 'dioptría', 'dioptria', 'dpt', 'm-1', '1/m'];
+const U_POT = ['d', 'dioptrías', 'dioptrias', 'dioptría', 'dioptria', 'dioptres', 'dioptre', 'diopters', 'diopter', 'diòptries', 'diòptria', 'dioptries', 'dioptriak', 'dpt', 'm-1', '1/m'];
 const n1 = v => i18n.num(v, 1), n2 = v => i18n.num(v, 2), n3 = v => i18n.num(v, 3);
 const cm = mm => n1(mm / 10);                       // milímetros escritos en centímetros con una décima
 const sinHtml = s => String(s).replace(/<[^>]+>/g, '');

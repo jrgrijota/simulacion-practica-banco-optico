@@ -335,7 +335,7 @@
     var qp = P(b.x0 + 62 + 21, yc + 13, 50.3);
     txt(gg, qp[0], qp[1], '12 V ~ 50 W', { 'font-size': 7, 'font-weight': 800, 'text-anchor': 'middle', fill: '#262b2f' });
     qp = P(b.x0 + 62 + 21, yc + 2, 50.3);
-    txt(gg, qp[0], qp[1], 'HALÓGENA', { 'font-size': 6, 'font-weight': 700, 'text-anchor': 'middle', fill: '#4b5359', 'letter-spacing': .6 });
+    txt(gg, qp[0], qp[1], i18n.t('HALÓGENA'), { 'font-size': 6, 'font-weight': 700, 'text-anchor': 'middle', fill: '#4b5359', 'letter-spacing': .6 });
     // interruptor basculante con piloto
     var sw = { x0: b.x0 + 14, x1: b.x0 + 34, y0: yc - 48, y1: yc - 30, z0: 48, z1: 53 };
     caja(gg, sw, { frente: '#15181b', tapa: '#2b3035', lado: '#0e1012', bisel: false });
@@ -490,7 +490,7 @@
   // ───────── Lupa sobre el cursor de un jinete ─────────
   O.lupaIndice = function (p, o) {
     var z = o.z || 6, pxm = S * c * z, mm0 = o.mm;
-    return K.lupa(p, { x: o.x, y: o.y, r: o.r, titulo: o.titulo || 'VISTA AMPLIADA ×' + z, fondo: '#cfd6db', contenido: function (cg, R) {
+    return K.lupa(p, { x: o.x, y: o.y, r: o.r, titulo: o.titulo || i18n.t('VISTA AMPLIADA ×') + z, fondo: '#cfd6db', contenido: function (cg, R) {
       var top = -R * .62, bot = R * .5;
       el('rect', { x: -R, y: top - 30, width: 2 * R, height: 30, fill: 'url(#aFrente)' }, cg);
       el('rect', { x: -R, y: top, width: 2 * R, height: bot - top, fill: 'url(#cinta)' }, cg);
