@@ -5,6 +5,7 @@ window.I18N_CA = {
   "Práctica": "Pràctica",
   "Guiada": "Guiada",
   "Libre": "Lliure",
+  "Bach.": "Batx.",
   "Bachillerato": "Batxillerat",
   "Lente": "Lent",
   "Tema visual": "Tema visual",
